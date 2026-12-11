@@ -1,0 +1,27 @@
+# Local environment files and credentials
+/backend/.env
+/backend/.env.*
+!/backend/.env.example
+/frontend/.env
+/frontend/.env.*
+!/frontend/.env.example
+
+# Python and Django generated files
+__pycache__/
+*.py[cod]
+*.pyo
+/backend/venv/
+/backend/.venv/
+/backend/media/
+/backend/staticfiles/
+
+# Frontend dependencies and build output
+/frontend/node_modules/
+/frontend/dist/
+/frontend/dist-ssr/
+
+# Logs and local tooling
+*.log
+.vscode/
+.idea/
+.DS_Store
