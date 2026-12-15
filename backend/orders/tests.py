@@ -58,6 +58,24 @@ class OrderInventoryTests(APITestCase):
             "Only 1 tickets left in General.",
         )
 
+    def test_free_order_issues_tickets_visible_in_my_tickets(self):
+        self.tier.price = 0
+        self.tier.save(update_fields=["price"])
+
+        response = self.create_order(2)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        order = Order.objects.get(pk=response.data["id"])
+        self.assertEqual(order.status, Order.Status.PAID)
+        self.assertEqual(order.total_amount, 0)
+        self.assertEqual(Ticket.objects.filter(order=order).count(), 2)
+
+        self.tier.refresh_from_db()
+        self.assertEqual(self.tier.tickets_sold, 2)
+        tickets_response = self.client.get("/api/orders/my-tickets/")
+        self.assertEqual(tickets_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(tickets_response.data), 2)
+
     def test_failed_payment_releases_inventory(self):
         first_order = self.create_order(2)
         self.assertEqual(first_order.status_code, status.HTTP_201_CREATED)

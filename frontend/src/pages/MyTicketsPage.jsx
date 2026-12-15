@@ -4,29 +4,49 @@ import { QRCodeSVG } from "qrcode.react";
 import api from "../api/client";
 
 export default function MyTicketsPage({ user }) {
-  const [tickets, setTickets] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [ticketResult, setTicketResult] = useState({
+    userId: null,
+    tickets: [],
+    error: "",
+  });
+  const userId = user?.id;
 
   useEffect(() => {
-    if (!user) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError("");
+    if (!userId) return undefined;
+
+    let active = true;
     api.get("/orders/my-tickets/")
-      .then((res) => setTickets(res.data))
-      .catch(() => setError("Could not load your tickets."))
-      .finally(() => setLoading(false));
-  }, [user]);
+      .then((res) => {
+        if (active) {
+          setTicketResult({ userId, tickets: res.data, error: "" });
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setTicketResult({
+            userId,
+            tickets: [],
+            error: "Could not load your tickets.",
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [userId]);
+
+  const isCurrentUserLoaded = ticketResult.userId === userId && Boolean(userId);
+  const tickets = isCurrentUserLoaded ? ticketResult.tickets : [];
+  const loading = Boolean(userId) && !isCurrentUserLoaded;
+  const error = isCurrentUserLoaded ? ticketResult.error : "";
 
   if (!user) {
     return (
       <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h2 className="mb-2 text-lg font-bold text-slate-950">Sign in required</h2>
         <p className="mb-4 text-sm text-slate-600">
-          Log in to view your paid TikoPass tickets and QR codes.
+          Log in to view your TikoPass tickets and QR codes.
         </p>
         <Link
           to="/login"
@@ -44,12 +64,20 @@ export default function MyTicketsPage({ user }) {
   return (
     <div className="space-y-5">
       <div>
-        <p className="text-sm font-semibold text-rose-700">Your plans</p>
-        <h1 className="mt-1 text-2xl font-bold text-slate-950">My tickets</h1>
+        <p className="text-sm font-semibold text-rose-700">Attendee dashboard</p>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h1 className="mt-1 text-2xl font-bold text-slate-950">My tickets</h1>
+          <Link
+            to="/"
+            className="rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-rose-600 hover:bg-rose-50 hover:text-rose-700"
+          >
+            Explore events
+          </Link>
+        </div>
       </div>
       {tickets.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600 shadow-sm">
-          No paid tickets yet. Once an order is marked PAID, issued tickets appear here.
+          No tickets yet. Tickets appear here after your registration is complete.
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">

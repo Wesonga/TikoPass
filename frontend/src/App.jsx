@@ -8,14 +8,18 @@ import {
   useLocation,
 } from "react-router-dom";
 import api from "./api/client";
+import SupportChatWidget from "./components/SupportChatWidget";
 import TikoPassLogo from "./components/TikoPassLogo";
 import CheckInPage from "./pages/CheckInPage";
 import EventDetailPage from "./pages/EventDetailPage";
 import EventsPage from "./pages/EventsPage";
+import EventCreatePage from "./pages/EventCreatePage";
 import LoginPage from "./pages/LoginPage";
 import MyTicketsPage from "./pages/MyTicketsPage";
+import OrganizerDashboardPage from "./pages/OrganizerDashboardPage";
 
 const CHECK_IN_ROLES = ["GATE_STAFF", "ORGANIZER", "ADMIN"];
+const EVENT_CREATION_ROLES = ["ORGANIZER", "ADMIN"];
 
 function ProtectedRoute({ user, loading, allowedRoles, children }) {
   const location = useLocation();
@@ -78,28 +82,45 @@ export default function App() {
     setUser(null);
   }
 
+  const isOrganizer =
+    Boolean(user) &&
+    (user.is_superuser ||
+      user.role === "ORGANIZER" ||
+      user.role === "ADMIN");
+  const isAttendee = Boolean(user) && user.role === "ATTENDEE";
+  const isGateStaff =
+    Boolean(user) &&
+    (user.is_superuser ||
+      user.role === "GATE_STAFF" ||
+      user.role === "ORGANIZER" ||
+      user.role === "ADMIN");
+
   return (
     <BrowserRouter>
       <div className="min-h-screen bg-[#f8f8f7] text-slate-900">
-        <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
-          <nav className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 shadow-sm backdrop-blur-xl">
+          <nav className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
             <Link to="/" aria-label="TikoPass Home">
               <TikoPassLogo />
             </Link>
-            <div className="flex items-center gap-3 text-sm sm:gap-6">
-              <Link to="/" className="font-semibold text-slate-700 transition hover:text-rose-700">
+            <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 text-xs sm:flex-nowrap sm:gap-6 sm:text-sm">
+              <Link to="/" className="font-semibold text-slate-700 transition-colors hover:text-rose-700">
                 Events
               </Link>
               {user && (
                 <>
-                  <Link to="/my-tickets" className="font-semibold text-slate-700 transition hover:text-rose-700">
-                    My Tickets
-                  </Link>
-                  {(user.role === "GATE_STAFF" ||
-                    user.role === "ORGANIZER" ||
-                    user.role === "ADMIN" ||
-                    user.is_superuser) && (
-                    <Link to="/check-in" className="font-semibold text-slate-700 transition hover:text-rose-700">
+                  {isOrganizer && (
+                    <Link to="/organizer/events" className="font-semibold text-slate-700 transition-colors hover:text-rose-700">
+                      Organizer dashboard
+                    </Link>
+                  )}
+                  {isAttendee && (
+                    <Link to="/dashboard" className="font-semibold text-slate-700 transition-colors hover:text-rose-700">
+                      Attendee dashboard
+                    </Link>
+                  )}
+                  {isGateStaff && (
+                    <Link to="/check-in" className="font-semibold text-slate-700 transition-colors hover:text-rose-700">
                       Gate Check-In
                     </Link>
                   )}
@@ -112,7 +133,7 @@ export default function App() {
                   </span>
                   <button
                     onClick={handleLogout}
-                    className="rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-rose-700 hover:text-rose-700"
+                    className="rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-rose-700 hover:bg-rose-50 hover:text-rose-700 sm:px-4 sm:py-2 sm:text-sm"
                   >
                     Logout
                   </button>
@@ -120,7 +141,7 @@ export default function App() {
               ) : (
                 <Link
                   to="/login"
-                  className="rounded-full bg-rose-700 px-5 py-2 text-sm font-semibold text-white transition hover:bg-rose-800"
+                  className="rounded-full bg-rose-700 px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-rose-800 sm:px-5 sm:py-2 sm:text-sm"
                 >
                   Sign in
                 </Link>
@@ -133,10 +154,58 @@ export default function App() {
             <Route path="/" element={<EventsPage />} />
             <Route path="/events/:slug" element={<EventDetailPage user={user} />} />
             <Route
+              path="/organizer"
+              element={
+                <ProtectedRoute
+                  user={user}
+                  loading={authLoading}
+                  allowedRoles={EVENT_CREATION_ROLES}
+                >
+                  <Navigate to="/organizer/events" replace />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/organizer/events"
+              element={
+                <ProtectedRoute
+                  user={user}
+                  loading={authLoading}
+                  allowedRoles={EVENT_CREATION_ROLES}
+                >
+                  <OrganizerDashboardPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/organizer/events/new"
+              element={
+                <ProtectedRoute
+                  user={user}
+                  loading={authLoading}
+                  allowedRoles={EVENT_CREATION_ROLES}
+                >
+                  <EventCreatePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/dashboard"
+              element={
+                <ProtectedRoute
+                  user={user}
+                  loading={authLoading}
+                  allowedRoles={["ATTENDEE"]}
+                >
+                  <MyTicketsPage user={user} />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/my-tickets"
               element={
                 <ProtectedRoute user={user} loading={authLoading}>
-                  <MyTicketsPage user={user} />
+                  <Navigate to="/dashboard" replace />
                 </ProtectedRoute>
               }
             />
@@ -161,6 +230,7 @@ export default function App() {
             <span>Discover events. Make memories.</span>
           </div>
         </footer>
+        <SupportChatWidget />
       </div>
     </BrowserRouter>
   );

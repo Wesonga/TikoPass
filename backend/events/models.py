@@ -30,6 +30,7 @@ class Category(models.Model):
 class Event(models.Model):
     class Status(models.TextChoices):
         DRAFT = "DRAFT", "Draft"
+        PENDING_APPROVAL = "PENDING_APPROVAL", "Pending approval"
         PUBLISHED = "PUBLISHED", "Published"
         CANCELLED = "CANCELLED", "Cancelled"
 
@@ -58,11 +59,40 @@ class Event(models.Model):
     start_datetime = models.DateTimeField()
     end_datetime = models.DateTimeField()
     status = models.CharField(
-        max_length=15,
+        max_length=20,
         choices=Status.choices,
         default=Status.DRAFT,
     )
     is_featured = models.BooleanField(default=False)
+    planned_attendance = models.PositiveIntegerField(null=True, blank=True)
+    venue_capacity = models.PositiveIntegerField(null=True, blank=True)
+    security_plan = models.TextField(blank=True)
+    medical_plan = models.TextField(blank=True)
+    emergency_plan = models.TextField(blank=True)
+    accessibility_plan = models.TextField(blank=True)
+    transport_parking_plan = models.TextField(blank=True)
+    cancellation_plan = models.TextField(blank=True)
+    refund_policy = models.TextField(blank=True)
+    cost_summary = models.TextField(blank=True)
+    organizer_declaration = models.BooleanField(default=False)
+    venue_evidence = models.FileField(
+        upload_to="event_evidence/venue/",
+        blank=True,
+        null=True,
+    )
+    permit_evidence = models.FileField(
+        upload_to="event_evidence/permits/",
+        blank=True,
+        null=True,
+    )
+    insurance_evidence = models.FileField(
+        upload_to="event_evidence/insurance/",
+        blank=True,
+        null=True,
+    )
+    risk_score = models.PositiveSmallIntegerField(default=0)
+    rejection_reason = models.TextField(blank=True)
+    approval_notes = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

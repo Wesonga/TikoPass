@@ -2,46 +2,15 @@ import base64
 from datetime import datetime
 import os
 from django.db import transaction
-from django.db.models import F
 from django.shortcuts import get_object_or_404
 import requests
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from events.models import TicketTier
-from orders.models import Order, Ticket
+from orders.models import Order
+from orders.services import fulfill_order
 from .models import MpesaTransaction
 from .serializers import MpesaTransactionSerializer, StkPushRequestSerializer
-
-
-def fulfill_paid_order(order, mpesa_receipt=None):
-    """Mark order PAID, increment sold count safely, and issue tickets once."""
-    with transaction.atomic():
-        locked_order = Order.objects.select_for_update().get(pk=order.pk)
-        if locked_order.status == Order.Status.PAID:
-            return
-
-        tier = TicketTier.objects.select_for_update().get(pk=locked_order.ticket_tier_id)
-        if tier.remaining_quantity < locked_order.quantity:
-            raise ValueError("Insufficient remaining ticket inventory to fulfill order.")
-
-        TicketTier.objects.filter(pk=tier.pk).update(
-            tickets_sold=F("tickets_sold") + locked_order.quantity
-        )
-
-        locked_order.status = Order.Status.PAID
-        locked_order.save(update_fields=["status", "updated_at"])
-
-        buyer = locked_order.buyer
-        attendee_name = (
-            f"{buyer.first_name} {buyer.last_name}".strip() or buyer.username
-        )
-        for _ in range(locked_order.quantity):
-            Ticket.objects.create(
-                order=locked_order,
-                attendee_name=attendee_name,
-                attendee_phone=buyer.phone_number or "",
-            )
 
 
 def get_daraja_access_token():
@@ -180,7 +149,7 @@ class MpesaCallbackView(APIView):
                 tx.mpesa_receipt_number = receipt
                 tx.status = MpesaTransaction.Status.SUCCESS
                 tx.save()
-                fulfill_paid_order(order, mpesa_receipt=receipt)
+                fulfill_order(order)
             else:
                 tx.status = (
                     MpesaTransaction.Status.CANCELLED

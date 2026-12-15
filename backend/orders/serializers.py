@@ -3,6 +3,7 @@ from django.db.models import Sum
 from rest_framework import serializers
 from events.models import TicketTier
 from .models import Order, Ticket
+from .services import fulfill_order
 
 
 class TicketSerializer(serializers.ModelSerializer):
@@ -100,7 +101,7 @@ class OrderCreateSerializer(serializers.ModelSerializer):
                     "Tickets are only available for published events."
                 )
 
-            return Order.objects.create(
+            order = Order.objects.create(
                 buyer=self.context["request"].user,
                 event=tier.event,
                 ticket_tier=tier,
@@ -108,6 +109,9 @@ class OrderCreateSerializer(serializers.ModelSerializer):
                 total_amount=tier.price * quantity,
                 status=Order.Status.PENDING,
             )
+            if tier.price == 0:
+                order = fulfill_order(order)
+            return order
 
 
 class OrderDetailSerializer(serializers.ModelSerializer):

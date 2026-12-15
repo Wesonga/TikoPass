@@ -154,7 +154,11 @@ export default function EventsPage() {
                     </p>
                     <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
                       <span className="text-sm font-semibold text-slate-900">
-                        {minPrice !== null ? `From KES ${minPrice.toLocaleString()}` : "See ticket options"}
+                        {minPrice === 0
+                          ? "Free tickets available"
+                          : minPrice !== null
+                            ? `From KES ${minPrice.toLocaleString()}`
+                            : "See ticket options"}
                       </span>
                       <span className="text-sm font-bold text-rose-700">View event <span aria-hidden="true">→</span></span>
                     </div>

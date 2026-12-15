@@ -1,40 +1,63 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import api, { resolveMediaUrl } from "../api/client";
 
 export default function EventDetailPage({ user }) {
   const { slug } = useParams();
-  const [event, setEvent] = useState(null);
+  const [eventResult, setEventResult] = useState({
+    slug: null,
+    event: null,
+    error: "",
+  });
   const [selectedTierId, setSelectedTierId] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [phoneNumber, setPhoneNumber] = useState(user?.phone_number || "");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [phoneNumberEdited, setPhoneNumberEdited] = useState(false);
+  const [errorState, setErrorState] = useState({ slug: null, message: "" });
   const [statusMsg, setStatusMsg] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [paymentTransaction, setPaymentTransaction] = useState(null);
-  const [paymentConfirmed, setPaymentConfirmed] = useState(false);
+  const [ticketsReady, setTicketsReady] = useState(false);
+
+  const currentEventResult = eventResult.slug === slug ? eventResult : null;
+  const event = currentEventResult?.event || null;
+  const loading = !currentEventResult;
+  const loadError = currentEventResult?.error || "";
+  const error = errorState.slug === slug ? errorState.message : "";
+  const phoneNumberValue = phoneNumberEdited
+    ? phoneNumber
+    : user?.phone_number || phoneNumber;
+
+  const setError = useCallback(
+    (message) => setErrorState({ slug, message }),
+    [slug]
+  );
 
   useEffect(() => {
-    setLoading(true);
-    setError("");
+    let active = true;
     api
       .get(`/events/${slug}/`)
       .then((res) => {
-        setEvent(res.data);
+        if (!active) return;
+        setEventResult({ slug, event: res.data, error: "" });
         if (res.data.ticket_tiers?.length > 0) {
           setSelectedTierId(String(res.data.ticket_tiers[0].id));
         }
       })
-      .catch(() => setError("Could not load event details."))
-      .finally(() => setLoading(false));
-  }, [slug]);
+      .catch(() => {
+        if (active) {
+          setEventResult({
+            slug,
+            event: null,
+            error: "Could not load event details.",
+          });
+        }
+      });
 
-  useEffect(() => {
-    if (user?.phone_number && !phoneNumber) {
-      setPhoneNumber(user.phone_number);
-    }
-  }, [user, phoneNumber]);
+    return () => {
+      active = false;
+    };
+  }, [slug]);
 
   useEffect(() => {
     const checkoutRequestId = paymentTransaction?.checkout_request_id;
@@ -54,7 +77,7 @@ export default function EventDetailPage({ user }) {
 
         const transaction = response.data;
         if (transaction.status === "SUCCESS") {
-          setPaymentConfirmed(true);
+          setTicketsReady(true);
           setStatusMsg(
             `Payment confirmed${transaction.mpesa_receipt_number ? ` (receipt ${transaction.mpesa_receipt_number})` : ""}. Your tickets are ready.`
           );
@@ -93,11 +116,12 @@ export default function EventDetailPage({ user }) {
       active = false;
       window.clearTimeout(timeoutId);
     };
-  }, [paymentTransaction]);
+  }, [paymentTransaction, setError]);
 
   const selectedTier = event?.ticket_tiers?.find(
     (t) => String(t.id) === String(selectedTierId)
   );
+  const isFreeTier = Number(selectedTier?.price) === 0;
   const estimatedTotal = selectedTier
     ? Number(selectedTier.price) * Number(quantity || 1)
     : 0;
@@ -110,7 +134,7 @@ export default function EventDetailPage({ user }) {
     e.preventDefault();
     setError("");
     setStatusMsg("");
-    setPaymentConfirmed(false);
+    setTicketsReady(false);
 
     if (!user) {
       setError("Please sign in first before placing an order.");
@@ -129,9 +153,15 @@ export default function EventDetailPage({ user }) {
       });
       const order = orderRes.data;
 
+      if (order.status === "PAID") {
+        setTicketsReady(true);
+        setStatusMsg("Free registration complete. Your tickets are ready.");
+        return;
+      }
+
       const stkRes = await api.post("/payments/stk-push/", {
         order_id: order.id,
-        phone_number: phoneNumber,
+        phone_number: phoneNumberValue,
       });
 
       setStatusMsg(
@@ -162,10 +192,10 @@ export default function EventDetailPage({ user }) {
     );
   }
 
-  if (error && !event) {
+  if (loadError && !event) {
     return (
       <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
-        {error}
+        {loadError}
       </div>
     );
   }
@@ -261,7 +291,7 @@ export default function EventDetailPage({ user }) {
             {statusMsg && (
               <div className="mb-4 rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
                 {statusMsg}
-                {paymentConfirmed && (
+                {ticketsReady && (
                   <Link
                     to="/my-tickets"
                     className="ml-2 inline-block font-semibold text-rose-700 underline hover:text-rose-900"
@@ -289,7 +319,7 @@ export default function EventDetailPage({ user }) {
                   >
                     {event.ticket_tiers.map((tier) => (
                       <option key={tier.id} value={tier.id}>
-                        {tier.name} — KES {tier.price} ({tier.remaining_quantity} left)
+                        {tier.name} — {Number(tier.price) === 0 ? "Free" : `KES ${tier.price}`} ({tier.remaining_quantity} left)
                       </option>
                     ))}
                   </select>
@@ -310,26 +340,31 @@ export default function EventDetailPage({ user }) {
                   />
                 </div>
 
-                <div>
-                  <label className="mb-1.5 block text-sm font-semibold text-slate-700">
-                    M-Pesa phone number
-                  </label>
-                  <input
-                    type="text"
-                    value={phoneNumber}
-                    onChange={(e) => setPhoneNumber(e.target.value)}
-                    placeholder="254712345678"
-                    required
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-rose-600 focus:ring-2 focus:ring-rose-100"
-                  />
-                </div>
+                {!isFreeTier && (
+                  <div>
+                    <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+                      M-Pesa phone number
+                    </label>
+                    <input
+                      type="text"
+                      value={phoneNumberValue}
+                      onChange={(e) => {
+                        setPhoneNumber(e.target.value);
+                        setPhoneNumberEdited(true);
+                      }}
+                      placeholder="254712345678"
+                      required
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-rose-600 focus:ring-2 focus:ring-rose-100"
+                    />
+                  </div>
+                )}
 
                 <div className="flex items-center justify-between border-t border-slate-100 pt-4">
                   <span className="text-sm font-medium text-slate-600">
                     Total
                   </span>
                   <span className="text-xl font-bold text-slate-950">
-                    KES {estimatedTotal.toLocaleString()}
+                    {isFreeTier ? "FREE" : `KES ${estimatedTotal.toLocaleString()}`}
                   </span>
                 </div>
 
@@ -338,10 +373,14 @@ export default function EventDetailPage({ user }) {
                   disabled={submitting}
                   className="w-full rounded-full bg-rose-700 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {submitting ? "Sending payment request..." : "Pay with M-Pesa"}
+                  {submitting
+                    ? isFreeTier ? "Registering..." : "Sending payment request..."
+                    : isFreeTier ? "Get free ticket" : "Pay with M-Pesa"}
                 </button>
                 <p className="text-center text-xs text-slate-500">
-                  A secure M-Pesa prompt will be sent to your phone.
+                  {isFreeTier
+                    ? "Complete your free registration to receive your ticket."
+                    : "A secure M-Pesa prompt will be sent to your phone."}
                 </p>
               </form>
             )}

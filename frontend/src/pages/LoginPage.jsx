@@ -22,10 +22,24 @@ export default function LoginPage({ onLoginSuccess }) {
       const meRes = await api.get("/auth/me/");
       onLoginSuccess(meRes.data);
       const requestedPath = location.state?.from?.pathname;
-      navigate(
+      const safeRequestedPath =
         requestedPath?.startsWith("/") && !requestedPath.startsWith("//")
           ? requestedPath
-          : "/",
+          : null;
+      const isOrganizer =
+        meRes.data.is_superuser ||
+        meRes.data.role === "ORGANIZER" ||
+        meRes.data.role === "ADMIN";
+      const isGateStaff =
+        meRes.data.role === "GATE_STAFF";
+
+      navigate(
+        safeRequestedPath ||
+          (isOrganizer
+            ? "/organizer/events"
+            : isGateStaff
+              ? "/check-in"
+              : "/dashboard"),
         { replace: true }
       );
     } catch (err) {
