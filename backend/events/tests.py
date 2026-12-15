@@ -166,6 +166,22 @@ class EventVisibilityTests(APITestCase):
         response = self.client.get(f"/api/events/{self.published.slug}/")
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertNotIn("venue_capacity", response.data)
+        self.assertNotIn("security_plan", response.data)
+        self.assertNotIn("venue_evidence", response.data)
+        self.assertNotIn("risk_score", response.data)
+
+    def test_event_owner_can_view_questionnaire_in_dashboard(self):
+        self.published.venue_capacity = 300
+        self.published.security_plan = "Private security plan."
+        self.published.save(update_fields=["venue_capacity", "security_plan"])
+        self.client.force_authenticate(user=self.organizer)
+
+        response = self.client.get(f"/api/events/{self.published.slug}/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["venue_capacity"], 300)
+        self.assertEqual(response.data["security_plan"], "Private security plan.")
 
     def test_pending_event_is_not_public(self):
         pending = Event.objects.create(

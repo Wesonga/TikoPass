@@ -56,6 +56,26 @@ class TicketTierSerializer(serializers.ModelSerializer):
 
 
 class EventSerializer(serializers.ModelSerializer):
+    PRIVATE_REVIEW_FIELDS = (
+        "planned_attendance",
+        "venue_capacity",
+        "security_plan",
+        "medical_plan",
+        "emergency_plan",
+        "accessibility_plan",
+        "transport_parking_plan",
+        "cancellation_plan",
+        "refund_policy",
+        "cost_summary",
+        "organizer_declaration",
+        "venue_evidence",
+        "permit_evidence",
+        "insurance_evidence",
+        "risk_score",
+        "rejection_reason",
+        "approval_notes",
+    )
+
     category_detail = CategorySerializer(source="category", read_only=True)
     ticket_tiers = TicketTierSerializer(many=True, read_only=True)
     organizer_name = serializers.CharField(
@@ -97,10 +117,30 @@ class EventSerializer(serializers.ModelSerializer):
             "insurance_evidence",
             "risk_score",
             "rejection_reason",
+            "approval_notes",
             "ticket_tiers",
             "created_at",
         ]
         read_only_fields = ["organizer", "slug", "created_at"]
+
+    def to_representation(self, instance):
+        representation = super().to_representation(instance)
+        request = self.context.get("request")
+        user = request.user if request else None
+        is_admin = user and (
+            user.is_superuser or getattr(user, "role", None) == "ADMIN"
+        )
+        is_organizer_owner = (
+            user
+            and user.is_authenticated
+            and getattr(user, "role", None) == "ORGANIZER"
+            and instance.organizer_id == user.pk
+        )
+
+        if not is_admin and not is_organizer_owner:
+            for field in self.PRIVATE_REVIEW_FIELDS:
+                representation.pop(field, None)
+        return representation
 
 
 class EventCreateSerializer(serializers.ModelSerializer):
