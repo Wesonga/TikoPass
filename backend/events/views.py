@@ -1,5 +1,7 @@
 from django.db import transaction
 from django.db.models import Q
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import cache_page
 from rest_framework import generics, permissions
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from .models import Category, Event, TicketTier
@@ -12,6 +14,7 @@ from .serializers import (
 )
 
 
+@method_decorator(cache_page(60 * 5), name="dispatch")
 class CategoryListView(generics.ListAPIView):
     queryset = Category.objects.all()
     serializer_class = CategorySerializer

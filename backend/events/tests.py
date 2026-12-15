@@ -50,6 +50,12 @@ class EventCreationTests(APITestCase):
             ],
         }
 
+    def test_public_category_response_has_short_cache_ttl(self):
+        response = self.client.get("/api/events/categories/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response["Cache-Control"], "max-age=300")
+
     def test_organizer_submission_requires_admin_approval(self):
         self.client.force_authenticate(user=self.organizer)
         payload = {
